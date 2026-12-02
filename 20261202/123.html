@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3位數 1A2B 猜數字大師</title>
+    <!-- 引入 Google Fonts Noto Sans TC 提升中文字體美感 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        /* =========================================
+           1. 全域與版面基礎設定 (CSS Flexbox 置中)
+           ========================================= */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            color: #2d3748;
+            overflow-x: hidden;
+        }
+
+        /* =========================================
+           2. 遊戲主卡片設計
+           ========================================= */
+        .game-container {
+            background-color: #ffffff;
+            width: 100%;
+            max-width: 460px;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+            padding: 32px 28px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            z-index: 10;
+            transition: transform 0.3s ease;
+        }
+
+        /* 標題與副標題 */
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 900;
+            color: #1a202c;
+            margin-bottom: 8px;
+            text-align: center;
+            letter-spacing: 0.5px;
+        }
+
+        .subtitle {
+            font-size: 0.95rem;
+            color: #718096;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        /* =========================================
+           3. 狀態提示區 (剩餘次數 & 遊戲提示)
+           ========================================= */
+        .status-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+        }
+
+        .attempts-label {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #4a5568;
+        }
+
+        .attempts-count {
+            font-size: 1.1rem;
+            font-weight: 900;
+            color: #5a67d8;
+            background: #ebf4ff;
+            padding: 2px 10px;
+            border-radius: 999px;
+            transition: all 0.3s ease;
+        }
+
+        /* 剩餘次數緊張時的紅色提示 */
+        .attempts-count.danger {
+            color: #e53e3e;
+            background: #fff5f5;
+        }
+
+        /* 訊息提示框 */
+        .message-box {
+            width: 100%;
+            min-height: 48px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            background-color: #edf2f7;
+            color: #4a5568;
+            transition: all 0.3s ease;
+        }
+
+        /* 錯誤格式提示樣式 */
+        .message-box.warning {
+            background-color: #fefcbf;
+            color: #b7791f;
+            border: 1px solid #f6e05e;
+        }
+
+        /* 【作業要求 1】Game Over 紅色警示樣式 */
+        .message-box.gameover {
+            background-color: #fed7d7;
+            color: #c53030;
+            border: 2px solid #fc8181;
+            animation: shakeRed 0.5s ease-in-out;
+        }
+
+        /* 【作業要求 2】答對時亮綠色 + 放大彈跳發光動畫 */
+        .message-box.win {
+            background-color: #c6f6d5;
+            color: #15803d;
+            border: 2px solid #22c55e;
+            font-size: 1.15rem;
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.5);
+            animation: winPulseScale 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* =========================================
+           4. 輸入框與按鈕操作區
+           ========================================= */
+        .input-group {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        #userGuess {
+            width: 100%;
+            padding: 14px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            text-align: center;
+            letter-spacing: 8px;
+            border: 2px solid #cbd5e0;
+            border-radius: 14px;
+            outline: none;
+            transition: all 0.2s ease;
+            color: #2d3748;
+        }
+
+        #userGuess::placeholder {
+            font-size: 1rem;
+            letter-spacing: normal;
+            font-weight: 400;
+            color: #a0aec0;
+        }
+
+        #userGuess:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.2);
+        }
+
+        #userGuess:disabled {
+            background-color: #edf2f7;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px 16px;
+            font-size: 1rem;
+            font-weight: 700;
+            font-family: inherit;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        /* 主要按鈕：送出猜測 */
+        #submitBtn {
+            background: linear-gradient(135deg, #667eea 0%, #5a67d8 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(90, 103, 216, 0.35);
+        }
+
+        #submitBtn:hover:not(:disabled) {
+            background: linear-gradient(135deg, #5a67d8 0%, #4c51bf 100%);
+            transform: translateY(-1px);
+        }
+
+        #submitBtn:disabled {
+            background: #cbd5e0;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* 次要按鈕：重新開始 */
+        button.secondary {
+            background-color: #edf2f7;
+            color: #4a5568;
+        }
+
+        button.secondary:hover {
+            background-color: #e2e8f0;
+            color: #2d3748;
+        }
+
+        /* =========================================
+           5. 歷史紀錄列表區
+           ========================================= */
+        .history-section {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .history-header {
+            font-size: 0.9rem;
+            font-weight: 700;
+            color: #718096;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 4px;
+        }
+
+        .history-list {
+            list-style: none;
+            width: 100%;
+            max-height: 240px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding-right: 4px;
+        }
+
+        /* 自訂捲軸樣式 */
+        .history-list::-webkit-scrollbar {
+            width: 6px;
+        }
+        .history-list::-webkit-scrollbar-thumb {
+            background-color: #cbd5e0;
+            border-radius: 3px;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 10px 16px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .round-badge {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #718096;
+            background-color: #edf2f7;
+            padding: 4px 10px;
+            border-radius: 8px;
+        }
+
+        .guess-number {
+            font-size: 1.2rem;
+            font-weight: 900;
+            letter-spacing: 4px;
+            color: #2d3748;
+        }
+
+        .result-badge {
+            font-size: 0.95rem;
+            font-weight: 900;
+            padding: 4px 12px;
+            border-radius: 8px;
+            background-color: #ebf8ff;
+            color: #2b6cb0;
+        }
+
+        /* 答對時紀錄列表的亮綠色放大特效 */
+        .history-item.win-item {
+            background-color: #f0fdf4;
+            border-color: #22c55e;
+        }
+
+        .history-item.win-item .result-badge {
+            background-color: #22c55e;
+            color: #ffffff;
+            animation: winPulseScale 0.7s ease-out;
+        }
+
+        .empty-hint {
+            text-align: center;
+            color: #a0aec0;
+            font-size: 0.9rem;
+            padding: 20px 0;
+        }
+
+        /* =========================================
+           6. CSS 動畫關鍵影格 (@keyframes)
+           ========================================= */
+        /* 答對時的放大彈跳與亮綠發光動畫 */
+        @keyframes winPulseScale {
+            0% {
+                transform: scale(0.85);
+            }
+            50% {
+                transform: scale(1.12);
+                box-shadow: 0 0 25px rgba(34, 197, 94, 0.8);
+            }
+            100% {
+                transform: scale(1.03);
+                box-shadow: 0 0 15px rgba(34, 197, 94, 0.5);
+            }
+        }
+
+        /* Game Over 搖晃警示動畫 */
+        @keyframes shakeRed {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+
+        /* 歷史紀錄滑入動畫 */
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* 慶祝彩帶粒子樣式 */
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            top: -10px;
+            z-index: 999;
+            pointer-events: none;
+            border-radius: 2px;
+            animation: fall linear forwards;
+        }
+
+        @keyframes fall {
+            to {
+                transform: translateY(105vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+
+        /* 響應式手機版微調 */
+        @media (max-width: 400px) {
+            .game-container {
+                padding: 24px 18px;
+            }
+            h1 {
+                font-size: 1.45rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 遊戲主卡片容器 -->
+    <div class="game-container">
+        <h1>🎯 1A2B 數字猜謎大師</h1>
+        <p class="subtitle">請猜一組數字不重複的 3 位數：</p>
+
+        <!-- 狀態提示區：顯示剩餘次數 -->
+        <div class="status-bar">
+            <span class="attempts-label">⏳ 剩餘猜測次數：</span>
+            <span id="attemptsCount" class="attempts-count">10 次</span>
+        </div>
+
+        <!-- 即時訊息提示框 -->
+        <div id="messageBox" class="message-box">
+            輸入 3 個不重複的數字開始挑戰吧！
+        </div>
+
+        <!-- 輸入與按鈕操作區 -->
+        <div class="input-group">
+            <input 
+                type="text" 
+                id="userGuess" 
+                maxlength="3" 
+                inputmode="numeric" 
+                placeholder="例如：123" 
+                autocomplete="off"
+            >
+            <div class="btn-row">
+                <button id="submitBtn">送出猜測</button>
+                <button id="restartBtn" class="secondary">重新開始</button>
+            </div>
+        </div>
+
+        <!-- 歷史紀錄列表 -->
+        <div class="history-section">
+            <div class="history-header">
+                <span>📜 猜測歷史紀錄</span>
+                <span id="recordSummary">尚無紀錄</span>
+            </div>
+            <ul id="historyList" class="history-list">
+                <li class="empty-hint" id="emptyHint">還沒有猜測紀錄，快試試手氣！</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================
+           JavaScript 遊戲核心邏輯與 DOM 操作
+           ========================================= */
+
+        // 1. 遊戲設定與狀態變數
+        const MAX_ATTEMPTS = 10;      // 【作業要求 1】最多猜測 10 次
+        let secretNumber = "";        // 電腦生成的 3 位不重複謎底
+        let remainingAttempts = 10;   // 剩餘猜測次數
+        let guessCount = 0;           // 已猜測次數
+        let isGameOver = false;       // 遊戲是否已結束
+
+        // 2. 取得 HTML DOM 元素
+        const userGuessInput = document.getElementById("userGuess");
+        const submitBtn = document.getElementById("submitBtn");
+        const restartBtn = document.getElementById("restartBtn");
+        const attemptsCountEl = document.getElementById("attemptsCount");
+        const messageBox = document.getElementById("messageBox");
+        const historyList = document.getElementById("historyList");
+        const recordSummary = document.getElementById("recordSummary");
+
+        /**
+         * 隨機生成一組「數字不重複」的 3 位數 (0~9)
+         */
+        function generateSecretNumber() {
+            const digits = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
+            let result = "";
+            for (let i = 0; i < 3; i++) {
+                // 隨機挑選一個索引並從陣列移除，確保不重複
+                const randomIndex = Math.floor(Math.random() * digits.length);
+                result += digits[randomIndex];
+                digits.splice(randomIndex, 1);
+            }
+            return result;
+        }
+
+        /**
+         * 初始化 / 重新開始遊戲
+         */
+        function initGame() {
+            secretNumber = generateSecretNumber();
+            remainingAttempts = MAX_ATTEMPTS;
+            guessCount = 0;
+            isGameOver = false;
+
+            // 重置畫面顯示與控制項狀態
+            updateAttemptsDisplay();
+            setMessage("遊戲開始！請輸入 3 個不重複的數字。", "normal");
+            userGuessInput.value = "";
+            userGuessInput.disabled = false;
+            submitBtn.disabled = false;
+            userGuessInput.focus();
+
+            // 清空歷史紀錄並顯示預設提示
+            historyList.innerHTML = '<li class="empty-hint" id="emptyHint">還沒有猜測紀錄，快試試手氣！</li>';
+            recordSummary.textContent = "尚無紀錄";
+
+            // 移除畫面上殘留的慶祝彩帶
+            document.querySelectorAll(".confetti").forEach(el => el.remove());
+        }
+
+        /**
+         * 更新剩餘次數顯示與警示顏色
+         */
+        function updateAttemptsDisplay() {
+            attemptsCountEl.textContent = `${remainingAttempts} 次`;
+            if (remainingAttempts <= 3) {
+                attemptsCountEl.classList.add("danger");
+            } else {
+                attemptsCountEl.classList.remove("danger");
+            }
+        }
+
+        /**
+         * 設定提示框文字與動態樣式
+         * @param {string} text - 顯示文字
+         * @param {string} type - 樣式類型 ('normal' | 'warning' | 'win' | 'gameover')
+         */
+        function setMessage(text, type = "normal") {
+            messageBox.textContent = text;
+            // 清除舊有狀態 class
+            messageBox.className = "message-box";
+            if (type !== "normal") {
+                // 強制觸發 reflow 讓動畫可重新播放
+                void messageBox.offsetWidth;
+                messageBox.classList.add(type);
+            }
+        }
+
+        /**
+         * 驗證玩家輸入是否合法 (必須為 3 位純數字且不重複)
+         * @param {string} input - 玩家輸入的字串
+         * @returns {object} { valid: boolean, error: string }
+         */
+        function validateInput(input) {
+            // 檢查是否為 3 位純數字
+            if (!/^\d{3}$/.test(input)) {
+                return { valid: false, error: "⚠️ 請輸入剛好 3 個阿拉伯數字！" };
+            }
+            // 使用 Set 檢查 3 個數字是否都不重複
+            const uniqueDigits = new Set(input.split(""));
+            if (uniqueDigits.size !== 3) {
+                return { valid: false, error: "⚠️ 數字不能重複喔！請重新輸入。" };
+            }
+            return { valid: true, error: "" };
+        }
+
+        /**
+         * 計算幾 A 幾 B
+         * @param {string} guess - 玩家猜測的 3 位數
+         * @param {string} secret - 正確謎底 3 位數
+         * @returns {object} { a: number, b: number }
+         */
+        function calculateAB(guess, secret) {
+            let a = 0; // 數字與位置皆正確
+            let b = 0; // 數字正確但位置不同
+
+            for (let i = 0; i < 3; i++) {
+                if (guess[i] === secret[i]) {
+                    a++;
+                } else if (secret.includes(guess[i])) {
+                    b++;
+                }
+            }
+            return { a, b };
+        }
+
+        /**
+         * 使用 DOM 動態新增一筆猜測紀錄到列表中
+         */
+        function addHistoryRecord(round, guess, a, b, isWin) {
+            // 若是第一筆紀錄，先移除「尚無紀錄」提示
+            const emptyHint = document.getElementById("emptyHint");
+            if (emptyHint) {
+                emptyHint.remove();
+            }
+
+            const li = document.createElement("li");
+            li.className = isWin ? "history-item win-item" : "history-item";
+
+            li.innerHTML = `
+                <span class="round-badge">第 ${round} 次</span>
+                <span class="guess-number">${guess}</span>
+                <span class="result-badge">${a}A${b}B</span>
+            `;
+
+            // 將最新紀錄插入到最上方，方便查看
+            historyList.insertBefore(li, historyList.firstChild);
+            recordSummary.textContent = `已猜 ${round} / ${MAX_ATTEMPTS} 次`;
+        }
+
+        /**
+         * 【作業要求 2】答對時的慶祝彩帶特效
+         */
+        function launchConfetti() {
+            const colors = ["#22c55e", "#4ade80", "#facc15", "#60a5fa", "#f472b6", "#a78bfa"];
+            for (let i = 0; i < 60; i++) {
+                const confetti = document.createElement("div");
+                confetti.className = "confetti";
+                confetti.style.left = Math.random() * 100 + "vw";
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.width = (Math.random() * 8 + 6) + "px";
+                confetti.style.height = (Math.random() * 8 + 6) + "px";
+                confetti.style.animationDuration = (Math.random() * 2 + 1.5) + "s";
+                confetti.style.animationDelay = (Math.random() * 0.4) + "s";
+                document.body.appendChild(confetti);
+
+                // 動畫結束後自動移除 DOM 元素
+                confetti.addEventListener("animationend", () => confetti.remove());
+            }
+        }
+
+        /**
+         * 結束遊戲並鎖定輸入框與送出按鈕
+         */
+        function endGame() {
+            isGameOver = true;
+            userGuessInput.disabled = true;
+            submitBtn.disabled = true;
+        }
+
+        /**
+         * 處理玩家送出猜測的主流程
+         */
+        function handleGuess() {
+            if (isGameOver) return;
+
+            const guess = userGuessInput.value.trim();
+
+            // 1. 檢查輸入是否合法（錯誤不扣次數）
+            const validation = validateInput(guess);
+            if (!validation.valid) {
+                setMessage(validation.error, "warning");
+                userGuessInput.focus();
+                userGuessInput.select();
+                return;
+            }
+
+            // 2. 扣除剩餘次數並增加回合數
+            guessCount++;
+            remainingAttempts--;
+            updateAttemptsDisplay();
+
+            // 3. 判定幾 A 幾 B
+            const { a, b } = calculateAB(guess, secretNumber);
+            const isWin = (a === 3);
+
+            // 4. 新增歷史紀錄
+            addHistoryRecord(guessCount, guess, a, b, isWin);
+
+            // 清空輸入框並保持焦點
+            userGuessInput.value = "";
+            userGuessInput.focus();
+
+            // 5. 判斷勝負與 Game Over
+            if (isWin) {
+                // 【作業要求 2】答對 3A0B：亮綠色 + 放大彈跳動畫 + 慶祝彩帶
+                setMessage(`🎉 太神啦！你用了 ${guessCount} 次猜中答案「${secretNumber}」！`, "win");
+                launchConfetti();
+                endGame();
+            } else if (remainingAttempts <= 0) {
+                // 【作業要求 1】超過 10 次未猜中：顯示 Game Over 與正確答案
+                setMessage(`💀 Game Over！遊戲結束，正確答案是 ${secretNumber}`, "gameover");
+                endGame();
+            } else {
+                // 尚未結束，提示本次結果
+                setMessage(`這次結果為 ${a}A${b}B，繼續加油！`, "normal");
+            }
+        }
+
+        // 3. 綁定事件監聽器
+        submitBtn.addEventListener("click", handleGuess);
+        restartBtn.addEventListener("click", initGame);
+
+        // 支援在輸入框按下 Enter 鍵直接送出猜測
+        userGuessInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                handleGuess();
+            }
+        });
+
+        // 網頁載入完成後自動啟動第一局遊戲
+        window.addEventListener("DOMContentLoaded", initGame);
+    </script>
+</body>
+</html>
