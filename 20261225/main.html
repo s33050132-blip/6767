@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>聖誕守護戰：迷宮木屋篇</title>
+  <style>
+    :root {
+      --wood-dark: #3b2012;
+      --wood-mid: #5c341f;
+      --wood-light: #824d30;
+      --cream: #fff6e6;
+      --gold: #f7c95e;
+      --red: #d63b3b;
+      --green: #2d6a4f;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+      background: radial-gradient(circle at top, #1e2d47 0%, #0d1522 100%);
+      color: var(--cream);
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100vh;
+      padding: 10px;
+      gap: 8px;
+    }
+
+    /* 頂部 HUD 狀態列 */
+    .hud {
+      width: 100%;
+      max-width: 980px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: linear-gradient(180deg, #683c24 0%, #442514 100%);
+      border: 3px solid var(--gold);
+      border-radius: 14px;
+      padding: 7px 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(24, 12, 6, 0.72);
+      border: 1.5px solid rgba(247, 201, 94, 0.52);
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pill .val {
+      color: var(--gold);
+      font-weight: 900;
+      font-size: 14px;
+    }
+
+    .hearts-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .btn {
+      background: linear-gradient(180deg, #d63b3b 0%, #9f2222 100%);
+      color: #fff;
+      border: 2px solid var(--gold);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #5e1111;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn:hover { filter: brightness(1.08); }
+    .btn:active { transform: translateY(2px); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn.blue {
+      background: linear-gradient(180deg, #3b7dd6 0%, #1e4e91 100%);
+      box-shadow: 0 3px 0 #102a50;
+    }
+
+    .btn.gold {
+      background: linear-gradient(180deg, #f8cb5e 0%, #d4901e 100%);
+      color: #2c1608;
+      border-color: #fff5df;
+      box-shadow: 0 4px 0 #8a5607;
+    }
+
+    /* 畫布外框（維持 960x600 比例自適應縮放） */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 980px;
+      aspect-ratio: 960 / 600;
+      max-height: calc(100vh - 90px);
+      border: 5px solid var(--wood-mid);
+      border-radius: 16px;
+      box-shadow:
+        0 0 0 3px var(--wood-dark),
+        0 14px 36px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      background: #14223a;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* 覆蓋層 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(12, 19, 34, 0.72);
+      backdrop-filter: blur(4px);
+      padding: 16px;
+      z-index: 20;
+    }
+
+    .overlay.hidden { display: none; }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: linear-gradient(180deg, #6e4026 0%, #452514 100%);
+      border: 4px solid var(--gold);
+      border-radius: 20px;
+      padding: 22px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal h1, .modal h2 {
+      margin: 4px 0 10px;
+      color: var(--gold);
+      font-weight: 900;
+      letter-spacing: 0.5px;
+    }
+
+    .modal p {
+      margin: 0 0 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #fff2dc;
+    }
+
+    .controls-box {
+      background: rgba(24, 12, 6, 0.55);
+      border: 1.5px solid rgba(247, 201, 94, 0.4);
+      border-radius: 12px;
+      padding: 12px 14px;
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.75;
+      margin-bottom: 14px;
+    }
+
+    .keycap {
+      display: inline-block;
+      background: #2c170b;
+      border: 1px solid var(--gold);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--gold);
+      margin: 0 2px;
+    }
+
+    .enemy-legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .legend-card {
+      background: rgba(24, 12, 6, 0.52);
+      border: 1.5px solid rgba(247, 201, 94, 0.35);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+      border: 1.5px solid #fff6e6;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .summary-card {
+      background: rgba(24, 12, 6, 0.55);
+      border: 1.5px solid rgba(247, 201, 94, 0.4);
+      border-radius: 10px;
+      padding: 10px 6px;
+    }
+
+    .summary-card .lbl { font-size: 12px; color: #f1dcc0; }
+    .summary-card .num { font-size: 20px; font-weight: 900; color: var(--gold); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部 HUD -->
+    <header class="hud">
+      <div class="hud-group">
+        <div class="pill">聖誕倒數 <span class="val" id="countdownVal">--天 --:--:--</span></div>
+        <div class="pill">禮物 <span class="val" id="giftsVal">0</span>/10</div>
+        <div class="pill">聖誕樹
+          <span class="hearts-wrap" id="heartsWrap" aria-label="聖誕樹耐久度"></span>
+        </div>
+        <div class="pill">分數 <span class="val" id="scoreVal">0</span></div>
+        <div class="pill">連擊 <span class="val" id="comboVal">0</span> (x<span id="multVal">1</span>)</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn blue" id="pauseBtn" disabled>暫停</button>
+        <button class="btn" id="restartBtn">重玩</button>
+      </div>
+    </header>
+
+    <!-- 遊戲畫布區 -->
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+      <!-- 開始畫面 -->
+      <div class="overlay" id="startOverlay">
+        <div class="modal">
+          <h1>聖誕守護戰：迷宮木屋篇</h1>
+          <p>
+            煙囪會定期吐出禮物盒落在上方壁爐前，請在木屋迷宮中穿梭，將 <b>10 個禮物</b> 搬回中央聖誕樹下方。同時要在門窗<b>釘上木板</b>延緩壞孩子，並用<b>煤炭</b>將他們擊退！
+          </p>
+          <div class="controls-box">
+            <div><span class="keycap">WASD</span> / <span class="keycap">方向鍵</span> 移動聖誕老人（靠近禮物自動抱起，走入樹下光圈放下）</div>
+            <div><span class="keycap">滑鼠左鍵</span> / <span class="keycap">空白鍵</span> 朝游標方向丟出煤炭塊（撞牆會碎裂）</div>
+            <div><span class="keycap">E</span> / <span class="keycap">滑鼠右鍵</span> 靠近門窗時釘上木板（最多 3 層）</div>
+          </div>
+          <div class="enemy-legend">
+            <div class="legend-card"><span class="dot" style="background:#2d9d5c;"></span><b>調皮鬼</b><br />綠衣毛帽<br />速度最快</div>
+            <div class="legend-card"><span class="dot" style="background:#8a4fbf;"></span><b>小胖丁</b><br />紫衣厚血<br />敲木板極快</div>
+            <div class="legend-card"><span class="dot" style="background:#294c8a;"></span><b>鬼靈精</b><br />深藍連帽<br />走位靈活</div>
+          </div>
+          <button class="btn gold" style="width:100%; padding:12px; font-size:16px;" id="startBtn">開始遊戲</button>
+        </div>
+      </div>
+
+      <!-- 暫停畫面 -->
+      <div class="overlay hidden" id="pauseOverlay">
+        <div class="modal">
+          <h2>遊戲暫停</h2>
+          <p>準備好繼續守護溫馨木屋與聖誕禮物了嗎？</p>
+          <div style="display:flex; justify-content:center; gap:10px;">
+            <button class="btn gold" style="padding:10px 22px;" id="resumeBtn">繼續遊戲</button>
+            <button class="btn" style="padding:10px 22px;" id="pauseRestartBtn">重新開始</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 結算畫面 -->
+      <div class="overlay hidden" id="endOverlay">
+        <div class="modal">
+          <h2 id="endTitle">守護成功</h2>
+          <p id="endDesc">太棒了，10 個禮物都已安全放到聖誕樹下方！</p>
+          <div class="summary-grid">
+            <div class="summary-card">
+              <div class="lbl">蒐集禮物</div>
+              <div class="num" id="endGifts">0/10</div>
+            </div>
+            <div class="summary-card">
+              <div class="lbl">最終分數</div>
+              <div class="num" id="endScore">0</div>
+            </div>
+            <div class="summary-card">
+              <div class="lbl">最高連擊</div>
+              <div class="num" id="endCombo">0</div>
+            </div>
+          </div>
+          <button class="btn gold" style="width:100%; padding:12px; font-size:16px;" id="playAgainBtn">再玩一次</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 《聖誕守護戰：迷宮木屋篇》
+     * 純 HTML5 Canvas 2D 手繪建模（無任何 emoji）
+     */
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const stageWrap = document.getElementById('stageWrap');
+
+    // UI 元素
+    const countdownVal = document.getElementById('countdownVal');
+    const giftsVal = document.getElementById('giftsVal');
+    const heartsWrap = document.getElementById('heartsWrap');
+    const scoreVal = document.getElementById('scoreVal');
+    const comboVal = document.getElementById('comboVal');
+    const multVal = document.getElementById('multVal');
+
+    const startBtn = document.getElementById('startBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const resumeBtn = document.getElementById('resumeBtn');
+    const pauseRestartBtn = document.getElementById('pauseRestartBtn');
+    const playAgainBtn = document.getElementById('playAgainBtn');
+
+    const startOverlay = document.getElementById('startOverlay');
+    const pauseOverlay = document.getElementById('pauseOverlay');
+    const endOverlay = document.getElementById('endOverlay');
+    const endTitle = document.getElementById('endTitle');
+    const endDesc = document.getElementById('endDesc');
+    const endGifts = document.getElementById('endGifts');
+    const endScore = document.getElementById('endScore');
+    const endCombo = document.getElementById('endCombo');
+
+    // 固定邏輯畫布大小 960x600（CSS 自動等比縮放）
+    const W = 960;
+    const H = 600;
+    const GOAL_GIFTS = 10;
+    const MAX_TREE_HP = 3;
+
+    // 室內地板區域（四周外牆厚度：左/右 60，上 56，下 56）
+    const ROOM = { x: 60, y: 56, w: 840, h: 488 };
+    const WALL_THICK = 18;
+
+    // 中央聖誕樹與上方壁爐
+    const TREE = { x: 480, y: 312, r: 50 };
+    const FIREPLACE = { x: 480, y: 60, w: 132, h: 46 };
+
+    // 4 個門窗入口（初始 1 層木板，最多 3 層）
+    const INITIAL_WINDOWS = [
+      { id: 0, name: '左上窗', side: 'top', x: 230, y: 56, w: 86, h: 20, spawnX: 230, spawnY: 16, insideX: 230, insideY: 98 },
+      { id: 1, name: '右上窗', side: 'top', x: 730, y: 56, w: 86, h: 20, spawnX: 730, spawnY: 16, insideX: 730, insideY: 98 },
+      { id: 2, name: '左下門', side: 'bottom', x: 230, y: 544, w: 86, h: 20, spawnX: 230, spawnY: 584, insideX: 230, insideY: 500 },
+      { id: 3, name: '右下門', side: 'bottom', x: 730, y: 544, w: 86, h: 20, spawnX: 730, spawnY: 584, insideX: 730, insideY: 500 }
+    ];
+
+    // 迷宮式實心隔間牆壁（包含外牆分段，在 4 個門窗處保留開口）
+    const WALLS = [
+      // 外牆 - 上側（避開 230 與 730 的窗戶開口）
+      { x: 42, y: 38, w: 145, h: 18 },
+      { x: 273, y: 38, w: 414, h: 18 },
+      { x: 773, y: 38, w: 145, h: 18 },
+      // 外牆 - 下側（避開 230 與 730 的門開口）
+      { x: 42, y: 544, w: 145, h: 18 },
+      { x: 273, y: 544, w: 414, h: 18 },
+      { x: 773, y: 544, w: 145, h: 18 },
+      // 外牆 - 左右
+      { x: 42, y: 38, w: 18, h: 524 },
+      { x: 900, y: 38, w: 18, h: 524 },
+
+      // 室內迷宮隔間牆（形成走廊與繞行路線）
+      // 上方壁爐左右護欄
+      { x: 350, y: 56, w: 18, h: 98 },
+      { x: 592, y: 56, w: 18, h: 98 },
+
+      // 左側走廊隔間（L 型／橫豎交錯）
+      { x: 158, y: 180, w: 142, h: 18 },
+      { x: 158, y: 180, w: 18, h: 132 },
+      { x: 158, y: 396, w: 152, h: 18 },
+
+      // 右側走廊隔間（對稱但略有變化）
+      { x: 660, y: 180, w: 142, h: 18 },
+      { x: 784, y: 180, w: 18, h: 132 },
+      { x: 650, y: 396, w: 152, h: 18 },
+
+      // 下方玄關中央擋牆
+      { x: 404, y: 454, w: 152, h: 18 }
+    ];
+
+    // 簡易路標節點（讓壞孩子能繞過隔間牆壁走進中央聖誕樹）
+    const PATH_MAP = {
+      0: [ { x: 230, y: 112 }, { x: 114, y: 142 }, { x: 114, y: 342 }, { x: 292, y: 342 }, { x: TREE.x, y: TREE.y } ],
+      1: [ { x: 730, y: 112 }, { x: 846, y: 142 }, { x: 846, y: 342 }, { x: 668, y: 342 }, { x: TREE.x, y: TREE.y } ],
+      2: [ { x: 230, y: 486 }, { x: 356, y: 472 }, { x: 356, y: 342 }, { x: TREE.x, y: TREE.y } ],
+      3: [ { x: 730, y: 486 }, { x: 604, y: 472 }, { x: 604, y: 342 }, { x: TREE.x, y: TREE.y } ]
+    };
+
+    // 遊戲狀態
+    let gameState = 'menu'; // 'menu' | 'playing' | 'paused' | 'ended'
+    let collectedGifts = 0;
+    let treeHp = MAX_TREE_HP;
+    let score = 0;
+    let combo = 0;
+    let maxCombo = 0;
+    let timeElapsed = 0;
+    let animTime = 0;
+    let lastTs = 0;
+
+    let giftTimer = 1.2;
+    let kidTimer = 2.0;
+
+    let windows = [];
+    let groundGifts = [];
+    let placedGifts = [];
+    let coals = [];
+    let kids = [];
+    let particles = [];
+    let floatingTexts = [];
+    let snowflakes = [];
+
+    // 聖誕老人狀態
+    const santa = {
+      x: 480,
+      y: 205,
+      r: 18,
+      speed: 225,
+      angle: Math.PI / 2,
+      walkPhase: 0,
+      moving: false,
+      carryingGift: null,
+      throwCooldown: 0,
+      hammerAnim: 0,
+      repairCooldown: 0
+    };
+
+    // 輸入
+    const keys = {};
+    const pointer = { x: 480, y: 312 };
+    let nearWindow = null;
+
+    const GIFT_PALETTES = [
+      { box: '#d63b3b', ribbon: '#f7c95e' },
+      { box: '#2a9d8f', ribbon: '#fff5e6' },
+      { box: '#3b7dd6', ribbon: '#f8e16c' },
+      { box: '#8a4fbf', ribbon: '#ffd6e8' },
+      { box: '#e07a2f', ribbon: '#fff2b2' }
+    ];
+
+    function getMultiplier() {
+      return Math.min(5, 1 + Math.floor(combo / 3));
+    }
+
+    // 真實時間聖誕倒數計時器
+    function updateCountdown() {
+      const now = new Date();
+      let year = now.getFullYear();
+      let target = new Date(year, 11, 25, 0, 0, 0);
+      if (now >= target) {
+        target = new Date(year + 1, 11, 25, 0, 0, 0);
+      }
+      const diff = Math.max(0, target - now);
+      const days = Math.floor(diff / 86400000);
+      const hrs = Math.floor((diff / 3600000) % 24);
+      const mins = Math.floor((diff / 60000) % 60);
+      const secs = Math.floor((diff / 1000) % 60);
+      countdownVal.textContent = `${days}天 ${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    // 產生 SVG 愛心（不使用 emoji）
+    function renderHearts() {
+      let html = '';
+      for (let i = 0; i < MAX_TREE_HP; i++) {
+        const fill = i < treeHp ? '#e63946' : '#3a2b24';
+        const stroke = i < treeHp ? '#ffd166' : '#6c5a51';
+        html += `<svg width="16" height="16" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.7-9.6-9C.6 8.3 2.8 4.5 6.8 4.5c2.2 0 3.9 1.2 5.2 2.9 1.3-1.7 3-2.9 5.2-2.9 4 0 6.2 3.8 4.4 7.5-2.1 4.3-9.6 9-9.6 9z" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/></svg>`;
+      }
+      heartsWrap.innerHTML = html;
+    }
+
+    function updateHUD() {
+      giftsVal.textContent = collectedGifts;
+      scoreVal.textContent = score;
+      comboVal.textContent = combo;
+      multVal.textContent = getMultiplier();
+      renderHearts();
+    }
+
+    function initSnow() {
+      snowflakes = [];
+      for (let i = 0; i < 80; i++) {
+        snowflakes.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: 1.5 + Math.random() * 2.5,
+          vy: 28 + Math.random() * 42,
+          vx: -12 + Math.random() * 24,
+          alpha: 0.45 + Math.random() * 0.5
+        });
+      }
+    }
+
+    function resetGame() {
+      collectedGifts = 0;
+      treeHp = MAX_TREE_HP;
+      score = 0;
+      combo = 0;
+      maxCombo = 0;
+      timeElapsed = 0;
+      giftTimer = 0.8;
+      kidTimer = 1.6;
+
+      windows = INITIAL_WINDOWS.map(w => ({
+        ...w,
+        boards: 1, // 初始 1 層木板
+        boardHp: 100, // 當前這層木板的耐久（0~100）
+        maxBoards: 3
+      }));
+
+      groundGifts = [];
+      placedGifts = [];
+      coals = [];
+      kids = [];
+      particles = [];
+      floatingTexts = [];
+
+      santa.x = 480;
+      santa.y = 198;
+      santa.carryingGift = null;
+      santa.throwCooldown = 0;
+      santa.hammerAnim = 0;
+      santa.repairCooldown = 0;
+
+      spawnGift();
+      updateHUD();
+    }
+
+    function startGame() {
+      resetGame();
+      gameState = 'playing';
+      startOverlay.classList.add('hidden');
+      pauseOverlay.classList.add('hidden');
+      endOverlay.classList.add('hidden');
+      pauseBtn.disabled = false;
+      pauseBtn.textContent = '暫停';
+      lastTs = performance.now();
+    }
+
+    function togglePause() {
+      if (gameState === 'playing') {
+        gameState = 'paused';
+        pauseOverlay.classList.remove('hidden');
+        pauseBtn.textContent = '繼續';
+      } else if (gameState === 'paused') {
+        gameState = 'playing';
+        pauseOverlay.classList.add('hidden');
+        pauseBtn.textContent = '暫停';
+        lastTs = performance.now();
+      }
+    }
+
+    function endGame(win, desc) {
+      gameState = 'ended';
+      pauseBtn.disabled = true;
+      endTitle.textContent = win ? '守護成功！聖誕快樂' : '守護失敗！';
+      endDesc.textContent = desc;
+      endGifts.textContent = `${collectedGifts}/${GOAL_GIFTS}`;
+      endScore.textContent = score;
+      endCombo.textContent = maxCombo;
+      endOverlay.classList.remove('hidden');
+    }
+
+    function addText(x, y, text, color = '#f7c95e') {
+      floatingTexts.push({ x, y, text, color, vy: -42, life: 0.9, maxLife: 0.9 });
+    }
+
+    function addParticles(x, y, color, count = 8, speedMax = 120) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 30 + Math.random() * speedMax;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          size: 2.5 + Math.random() * 3.5,
+          color,
+          life: 0.3 + Math.random() * 0.35,
+          maxLife: 0.65
+        });
+      }
+    }
+
+    // 圓形與矩形牆壁碰撞推開
+    function resolveCircleRect(entity, rect) {
+      const closestX = Math.max(rect.x, Math.min(entity.x, rect.x + rect.w));
+      const closestY = Math.max(rect.y, Math.min(entity.y, rect.y + rect.h));
+      const dx = entity.x - closestX;
+      const dy = entity.y - closestY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq < entity.r * entity.r) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const overlap = entity.r - dist;
+        entity.x += (dx / dist) * overlap;
+        entity.y += (dy / dist) * overlap;
+      }
+    }
+
+    function pointInRect(px, py, rect) {
+      return px >= rect.x && px <= rect.x + rect.w && py >= rect.y && py <= rect.y + rect.h;
+    }
+
+    function resolveWallCollisions(entity) {
+      for (const w of WALLS) {
+        resolveCircleRect(entity, w);
+      }
+      // 中央聖誕樹樹幹簡易阻擋（避免直接穿過樹心）
+      const dx = entity.x - TREE.x;
+      const dy = entity.y - TREE.y;
+      const minD = entity.r + 22;
+      const d = Math.hypot(dx, dy);
+      if (d < minD && d > 0.001) {
+        entity.x = TREE.x + (dx / d) * minD;
+        entity.y = TREE.y + (dy / d) * minD;
+      }
+    }
+
+    // 煙囪掉落禮物
+    function spawnGift() {
+      if (groundGifts.length >= 4) return;
+      const palette = GIFT_PALETTES[Math.floor(Math.random() * GIFT_PALETTES.length)];
+      const gx = FIREPLACE.x + (Math.random() - 0.5) * 90;
+      const gy = FIREPLACE.y + FIREPLACE.h + 26 + Math.random() * 22;
+      groundGifts.push({
+        x: gx,
+        y: gy,
+        startY: FIREPLACE.y + 6,
+        drop: 0,
+        color: palette,
+        bob: Math.random() * Math.PI * 2
+      });
+      addParticles(FIREPLACE.x, FIREPLACE.y + FIREPLACE.h, '#f7c95e', 7, 70);
+    }
+
+    // 產生三種壞孩子
+    function spawnKid() {
+      const win = windows[Math.floor(Math.random() * windows.length)];
+      const roll = Math.random();
+      let type = 'rascal'; // 調皮鬼（綠衣毛帽）
+      let hp = 1;
+      let speed = 82;
+      let boardDmg = 28;
+      let points = 15;
+      let r = 15;
+
+      if (roll > 0.68) {
+        type = 'chubby'; // 小胖丁（紫衣厚血、敲木板極快）
+        hp = 3;
+        speed = 50;
+        boardDmg = 55;
+        points = 35;
+        r = 19;
+      } else if (roll > 0.36) {
+        type = 'trickster'; // 鬼靈精（深藍連帽）
+        hp = 2;
+        speed = 68;
+        boardDmg = 34;
+        points = 25;
+        r = 16;
+      }
+
+      kids.push({
+        type, hp, maxHp: hp, speed, boardDmg, points, r,
+        windowId: win.id,
+        x: win.spawnX + (Math.random() - 0.5) * 18,
+        y: win.spawnY,
+        angle: win.side === 'top' ? Math.PI / 2 : -Math.PI / 2,
+        walkPhase: Math.random() * Math.PI * 2,
+        state: 'to_window', // 'to_window' | 'breaking' | 'inside' | 'escaping'
+        pathIndex: 0,
+        hitFlash: 0,
+        attackAnim: 0
+      });
+    }
+
+    // 丟出煤炭塊
+    function throwCoal() {
+      if (gameState !== 'playing' || santa.throwCooldown > 0) return;
+      const angle = Math.atan2(pointer.y - santa.y, pointer.x - santa.x);
+      santa.angle = angle;
+      santa.throwCooldown = 0.22;
+      coals.push({
+        x: santa.x + Math.cos(angle) * 20,
+        y: santa.y + Math.sin(angle) * 20,
+        vx: Math.cos(angle) * 520,
+        vy: Math.sin(angle) * 520,
+        r: 7.5,
+        rot: 0
+      });
+    }
+
+    // 釘木板
+    function repairWindow(win) {
+      if (!win || santa.repairCooldown > 0) return;
+      if (win.boards >= win.maxBoards && win.boardHp >= 100) return;
+
+      santa.repairCooldown = 0.35;
+      santa.hammerAnim = 1;
+
+      if (win.boardHp < 100 && win.boards > 0) {
+        win.boardHp = 100;
+      } else if (win.boards < win.maxBoards) {
+        win.boards += 1;
+        win.boardHp = 100;
+      }
+
+      score += 5;
+      addParticles(win.x, win.y, '#c78c52', 8, 90);
+      addText(win.x, win.y + (win.side === 'top' ? 28 : -22), `木板 +1 (${win.boards}/${win.maxBoards})`, '#f7c95e');
+      updateHUD();
+    }
+
+    // 更新遊戲邏輯
+    function update(dt) {
+      animTime += dt;
+
+      // 窗外飄雪
+      for (const s of snowflakes) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        if (s.y > H + 8) { s.y = -8; s.x = Math.random() * W; }
+        if (s.x < -8) s.x = W + 8;
+        if (s.x > W + 8) s.x = -8;
+      }
+
+      if (gameState !== 'playing') return;
+      timeElapsed += dt;
+
+      if (santa.throwCooldown > 0) santa.throwCooldown -= dt;
+      if (santa.repairCooldown > 0) santa.repairCooldown -= dt;
+      if (santa.hammerAnim > 0) santa.hammerAnim = Math.max(0, santa.hammerAnim - dt * 4);
+
+      // 聖誕老人移動
+      let mx = 0, my = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+      santa.moving = (mx !== 0 || my !== 0);
+      if (santa.moving) {
+        const len = Math.hypot(mx, my);
+        mx /= len;
+        my /= len;
+        const spd = santa.carryingGift ? santa.speed * 0.9 : santa.speed;
+        santa.x += mx * spd * dt;
+        santa.y += my * spd * dt;
+        santa.walkPhase += dt * 11;
+      }
+      resolveWallCollisions(santa);
+      santa.angle = Math.atan2(pointer.y - santa.y, pointer.x - santa.x);
+
+      // 偵測是否靠近可釘木板的門窗
+      nearWindow = null;
+      let bestDist = 78;
+      for (const w of windows) {
+        const d = Math.hypot(santa.x - w.insideX, santa.y - w.insideY);
+        if (d < bestDist) {
+          bestDist = d;
+          nearWindow = w;
+        }
+      }
+
+      // 煙囪定時掉禮物
+      giftTimer -= dt;
+      if (giftTimer <= 0) {
+        spawnGift();
+        giftTimer = 4.2 + Math.random() * 1.4;
+      }
+
+      // 更新地面禮物
+      for (let i = groundGifts.length - 1; i >= 0; i--) {
+        const g = groundGifts[i];
+        g.bob += dt * 4;
+        if (g.drop < 1) {
+          g.drop = Math.min(1, g.drop + dt * 2.2);
+          continue;
+        }
+        if (!santa.carryingGift && Math.hypot(santa.x - g.x, santa.y - g.y) < santa.r + 22) {
+          santa.carryingGift = g.color;
+          groundGifts.splice(i, 1);
+          addText(santa.x, santa.y - 26, '抱起禮物', '#f8e16c');
+          break;
+        }
+      }
+
+      // 將禮物送到中央聖誕樹光圈
+      if (santa.carryingGift && Math.hypot(santa.x - TREE.x, santa.y - TREE.y) < TREE.r + 18) {
+        const a = Math.random() * Math.PI * 2;
+        const d = 28 + Math.random() * 16;
+        placedGifts.push({
+          x: TREE.x + Math.cos(a) * d,
+          y: TREE.y + Math.sin(a) * d,
+          color: santa.carryingGift
+        });
+        santa.carryingGift = null;
+        collectedGifts += 1;
+        combo += 1;
+        if (combo > maxCombo) maxCombo = combo;
+        const gained = 50 * getMultiplier();
+        score += gained;
+        addParticles(TREE.x, TREE.y, '#f7c95e', 14, 130);
+        addText(TREE.x, TREE.y - 54, `禮物送達 +${gained}`, '#86efac');
+        updateHUD();
+        if (collectedGifts >= GOAL_GIFTS) {
+          endGame(true, `太棒了！你在迷宮木屋中成功蒐集並守護了全部 ${GOAL_GIFTS} 個聖誕禮物！`);
+          return;
+        }
+      }
+
+      // 產生壞孩子
+      kidTimer -= dt;
+      if (kidTimer <= 0) {
+        spawnKid();
+        const ramp = Math.min(1.1, timeElapsed / 90);
+        kidTimer = Math.max(1.5, 3.0 - ramp) + Math.random() * 0.6;
+      }
+
+      // 更新煤炭塊
+      for (let i = coals.length - 1; i >= 0; i--) {
+        const c = coals[i];
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.rot += 15 * dt;
+
+        // 撞牆碎裂
+        let hitWall = false;
+        for (const w of WALLS) {
+          if (pointInRect(c.x, c.y, w)) {
+            hitWall = true;
+            break;
+          }
+        }
+        if (hitWall || c.x < 0 || c.x > W || c.y < 0 || c.y > H) {
+          addParticles(c.x, c.y, '#475569', 6, 80);
+          coals.splice(i, 1);
+          continue;
+        }
+
+        // 擊中壞孩子
+        let hitKid = false;
+        for (let j = kids.length - 1; j >= 0; j--) {
+          const k = kids[j];
+          if (k.state === 'escaping') continue;
+          if (Math.hypot(c.x - k.x, c.y - k.y) < c.r + k.r) {
+            hitKid = true;
+            k.hp -= 1;
+            k.hitFlash = 0.18;
+            addParticles(c.x, c.y, '#334155', 7, 95);
+            addParticles(c.x, c.y, '#f7c95e', 5, 70);
+
+            if (k.hp <= 0) {
+              k.state = 'escaping';
+              combo += 1;
+              if (combo > maxCombo) maxCombo = combo;
+              const gained = k.points * getMultiplier();
+              score += gained;
+              addText(k.x, k.y - 22, `+${gained} x${getMultiplier()}`, '#f7c95e');
+            } else {
+              addText(k.x, k.y - 20, `剩 ${k.hp} 血`, '#fca5a5');
+            }
+            updateHUD();
+            break;
+          }
+        }
+        if (hitKid) coals.splice(i, 1);
+      }
+
+      // 更新壞孩子
+      for (let i = kids.length - 1; i >= 0; i--) {
+        const k = kids[i];
+        const win = windows[k.windowId];
+        if (k.hitFlash > 0) k.hitFlash -= dt;
+
+        if (k.state === 'escaping') {
+          const a = Math.atan2(win.spawnY - k.y, win.spawnX - k.x);
+          k.x += Math.cos(a) * 195 * dt;
+          k.y += Math.sin(a) * 195 * dt;
+          k.angle = a;
+          k.walkPhase += dt * 16;
+          if (Math.hypot(win.spawnX - k.x, win.spawnY - k.y) < 16) {
+            kids.splice(i, 1);
+          }
+          continue;
+        }
+
+        if (k.state === 'to_window') {
+          const tx = win.x;
+          const ty = win.y + (win.side === 'top' ? -20 : 20);
+          const a = Math.atan2(ty - k.y, tx - k.x);
+          k.x += Math.cos(a) * k.speed * dt;
+          k.y += Math.sin(a) * k.speed * dt;
+          k.angle = a;
+          k.walkPhase += dt * 10;
+          if (Math.hypot(tx - k.x, ty - k.y) < 14) {
+            k.state = win.boards > 0 ? 'breaking' : 'inside';
+          }
+        } else if (k.state === 'breaking') {
+          if (win.boards <= 0) {
+            k.state = 'inside';
+            continue;
+          }
+          k.attackAnim += dt * 7;
+          win.boardHp -= k.boardDmg * dt;
+          if (Math.random() < 0.08) {
+            addParticles(win.x, win.y, '#c78c52', 2, 60);
+          }
+          if (win.boardHp <= 0) {
+            win.boards -= 1;
+            win.boardHp = win.boards > 0 ? 100 : 0;
+            addParticles(win.x, win.y, '#a46b39', 12, 120);
+            if (win.boards <= 0) {
+              addText(win.x, win.y, '木板被敲破', '#ff8787');
+              k.state = 'inside';
+            }
+          }
+        } else if (k.state === 'inside') {
+          const path = PATH_MAP[k.windowId];
+          const target = path[Math.min(k.pathIndex, path.length - 1)];
+          const dx = target.x - k.x;
+          const dy = target.y - k.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 22 && k.pathIndex < path.length - 1) {
+            k.pathIndex += 1;
+          }
+          const a = Math.atan2(dy, dx);
+          k.x += Math.cos(a) * k.speed * dt;
+          k.y += Math.sin(a) * k.speed * dt;
+          k.angle = a;
+          k.walkPhase += dt * 11;
+          resolveWallCollisions(k);
+
+          // 碰到聖誕樹
+          if (Math.hypot(TREE.x - k.x, TREE.y - k.y) < TREE.r * 0.72 + k.r) {
+            treeHp -= 1;
+            combo = 0;
+            addParticles(TREE.x, TREE.y, '#e63946', 16, 140);
+            if (collectedGifts > 0 && placedGifts.length > 0) {
+              collectedGifts -= 1;
+              placedGifts.pop();
+              addText(TREE.x, TREE.y - 46, '偷走 1 個禮物', '#ff6b6b');
+            } else {
+              addText(TREE.x, TREE.y - 46, '聖誕樹受損', '#ff6b6b');
+            }
+            k.state = 'escaping';
+            updateHUD();
+            if (treeHp <= 0) {
+              endGame(false, '聖誕樹耐久度歸零，壞孩子成功搗亂了！');
+              return;
+            }
+          }
+        }
+      }
+
+      // 粒子與文字更新
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+    }
+
+    // 繪製整個場景
+    function draw() {
+      // 1. 窗外深藍雪夜
+      ctx.fillStyle = '#15243e';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffffff';
+      for (const s of snowflakes) {
+        ctx.globalAlpha = s.alpha;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 2. 溫馨木地板紋理
+      ctx.fillStyle = '#7e4f2f';
+      ctx.fillRect(ROOM.x, ROOM.y, ROOM.w, ROOM.h);
+      ctx.strokeStyle = 'rgba(48, 25, 12, 0.34)';
+      ctx.lineWidth = 2;
+      for (let y = ROOM.y; y < ROOM.y + ROOM.h; y += 30) {
+        ctx.beginPath();
+        ctx.moveTo(ROOM.x, y);
+        ctx.lineTo(ROOM.x + ROOM.w, y);
+        ctx.stroke();
+      }
+      // 木板接縫
+      ctx.strokeStyle = 'rgba(48, 25, 12, 0.18)';
+      for (let row = 0; row < 17; row++) {
+        const y = ROOM.y + row * 30;
+        const offset = (row % 2) * 45;
+        for (let x = ROOM.x + offset; x < ROOM.x + ROOM.w; x += 90) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + 30);
+          ctx.stroke();
+        }
+      }
+
+      // 3. 中央暖紅地毯與放置光圈
+      ctx.save();
+      ctx.fillStyle = '#8b2630';
+      ctx.beginPath();
+      ctx.ellipse(TREE.x, TREE.y, 92, 74, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f7c95e';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+
+      const pulse = 0.5 + 0.5 * Math.sin(animTime * 6);
+      ctx.setLineDash([8, 6]);
+      ctx.strokeStyle = santa.carryingGift
+        ? `rgba(134, 239, 172, ${0.55 + pulse * 0.45})`
+        : 'rgba(247, 201, 94, 0.35)';
+      ctx.lineWidth = santa.carryingGift ? 4 : 2;
+      ctx.beginPath();
+      ctx.arc(TREE.x, TREE.y, TREE.r + 12, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 4. 壁爐前方地毯
+      ctx.fillStyle = '#5f2f2b';
+      ctx.fillRect(FIREPLACE.x - 62, FIREPLACE.y + 42, 124, 52);
+      ctx.strokeStyle = '#e0a96d';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(FIREPLACE.x - 62, FIREPLACE.y + 42, 124, 52);
+
+      // 5. 迷宮牆壁
+      for (const w of WALLS) {
+        ctx.fillStyle = '#3b2012';
+        ctx.fillRect(w.x + 3, w.y + 4, w.w, w.h);
+        ctx.fillStyle = '#5c341f';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+        ctx.fillStyle = '#78462c';
+        ctx.fillRect(w.x + 2, w.y + 2, w.w - 4, 5);
+        ctx.strokeStyle = '#2d170c';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(w.x, w.y, w.w, w.h);
+      }
+
+      // 6. 門窗與木板
+      for (const win of windows) {
+        drawWindowBarricade(win);
+      }
+
+      // 7. 壁爐與火焰
+      drawFireplace();
+
+      // 8. 已放置的禮物
+      for (const pg of placedGifts) {
+        drawGiftBox(pg.x, pg.y, 18, 15, pg.color.box, pg.color.ribbon);
+      }
+
+      // 9. 中央手繪發光聖誕樹
+      drawChristmasTree(TREE.x, TREE.y);
+
+      // 10. 地面待搬運禮物
+      for (const g of groundGifts) {
+        const py = g.drop < 1 ? g.startY + (g.y - g.startY) * g.drop : g.y + Math.sin(g.bob) * 3;
+        drawGiftBox(g.x, py, 24, 20, g.color.box, g.color.ribbon, true);
+      }
+
+      // 11. 聖誕老人建模
+      drawSantaModel();
+
+      // 12. 壞孩子建模
+      for (const k of kids) {
+        drawKidModel(k);
+      }
+
+      // 13. 煤炭塊
+      for (const c of coals) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.fillStyle = '#1f2937';
+        ctx.beginPath();
+        ctx.moveTo(-7, -3); ctx.lineTo(-2, -8); ctx.lineTo(6, -5);
+        ctx.lineTo(8, 2); ctx.lineTo(3, 7); ctx.lineTo(-5, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 14. 粒子
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      }
+      ctx.globalAlpha = 1;
+
+      // 15. 室內溫馨暖光暈
+      const glow = ctx.createRadialGradient(TREE.x, TREE.y, 40, TREE.x, TREE.y, 480);
+      glow.addColorStop(0, 'rgba(255, 224, 130, 0.14)');
+      glow.addColorStop(1, 'rgba(15, 23, 42, 0.25)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(ROOM.x, ROOM.y, ROOM.w, ROOM.h);
+
+      // 16. 釘木板浮動提示
+      if (gameState === 'playing' && nearWindow && (nearWindow.boards < nearWindow.maxBoards || nearWindow.boardHp < 100)) {
+        const px = nearWindow.x;
+        const py = nearWindow.side === 'top' ? nearWindow.y + 42 : nearWindow.y - 36;
+        ctx.save();
+        ctx.fillStyle = 'rgba(28, 16, 8, 0.88)';
+        ctx.strokeStyle = '#f7c95e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(px - 62, py - 14, 124, 26, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f7c95e';
+        ctx.font = 'bold 12px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('按 [E] 釘木板', px, py - 1);
+        ctx.restore();
+      }
+
+      // 17. 漂浮文字
+      for (const ft of floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = '900 16px "PingFang TC", "Microsoft JhengHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+        ctx.lineWidth = 4;
+        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+    }
+
+    function drawWindowBarricade(win) {
+      const x = win.x - win.w / 2;
+      const y = win.y - 18;
+      // 窗玻璃底色
+      ctx.fillStyle = '#2d4f7c';
+      ctx.fillRect(x, y, win.w, 18);
+      ctx.strokeStyle = '#c89b6c';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, win.w, 18);
+
+      // 繪製木板層數（最多 3 條）
+      for (let i = 0; i < win.boards; i++) {
+        const by = y + 2 + i * 5.2;
+        ctx.fillStyle = i === win.boards - 1 && win.boardHp < 50 ? '#8c5630' : '#b87a46';
+        ctx.fillRect(x - 4, by, win.w + 8, 4.5);
+        ctx.strokeStyle = '#3b2012';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x - 4, by, win.w + 8, 4.5);
+        // 鐵釘
+        ctx.fillStyle = '#222';
+        ctx.fillRect(x, by + 1.5, 2, 2);
+        ctx.fillRect(x + win.w - 2, by + 1.5, 2, 2);
+      }
+
+      // 若木板受損，顯示血條
+      if (win.boards > 0 && win.boardHp < 100) {
+        const bw = 46;
+        const bx = win.x - bw / 2;
+        const by = win.side === 'top' ? win.y + 8 : win.y - 28;
+        ctx.fillStyle = 'rgba(0,0,0,0.65)';
+        ctx.fillRect(bx, by, bw, 5);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(bx, by, bw * (win.boardHp / 100), 5);
+      }
+    }
+
+    function drawFireplace() {
+      const fx = FIREPLACE.x - FIREPLACE.w / 2;
+      const fy = FIREPLACE.y - 16;
+      // 石磚外框
+      ctx.fillStyle = '#5c5550';
+      ctx.fillRect(fx, fy, FIREPLACE.w, FIREPLACE.h + 10);
+      ctx.strokeStyle = '#2a2420';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(fx, fy, FIREPLACE.w, FIREPLACE.h + 10);
+      // 爐火光暈
+      const fireGlow = ctx.createRadialGradient(FIREPLACE.x, fy + 40, 6, FIREPLACE.x, fy + 40, 88);
+      fireGlow.addColorStop(0, 'rgba(255, 150, 50, 0.45)');
+      fireGlow.addColorStop(1, 'rgba(255, 150, 50, 0)');
+      ctx.fillStyle = fireGlow;
+      ctx.beginPath();
+      ctx.arc(FIREPLACE.x, fy + 40, 88, 0, Math.PI * 2);
+      ctx.fill();
+      // 煙囪口黑洞與跳動火光
+      ctx.fillStyle = '#1b1614';
+      ctx.fillRect(FIREPLACE.x - 36, fy + 18, 72, 26);
+      const flick = Math.sin(animTime * 14) * 3;
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(FIREPLACE.x, fy + 38, 12 + flick * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(FIREPLACE.x, fy + 39, 6 + flick * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawChristmasTree(x, y) {
+      const glow = ctx.createRadialGradient(x, y, 8, x, y, TREE.r + 30);
+      glow.addColorStop(0, 'rgba(255, 230, 128, 0.38)');
+      glow.addColorStop(1, 'rgba(255, 230, 128, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, TREE.r + 30, 0, Math.PI * 2);
+      ctx.fill();
+
+      const layers = [
+        { r: TREE.r * 0.96, c: '#194532' },
+        { r: TREE.r * 0.72, c: '#27684b' },
+        { r: TREE.r * 0.48, c: '#3d916b' }
+      ];
+      for (const l of layers) {
+        ctx.fillStyle = l.c;
+        ctx.beginPath();
+        const spikes = 10;
+        for (let i = 0; i < spikes * 2; i++) {
+          const rad = i % 2 === 0 ? l.r : l.r * 0.74;
+          const a = (i * Math.PI) / spikes + animTime * 0.05;
+          const px = x + Math.cos(a) * rad;
+          const py = y + Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 閃爍彩燈
+      const bulbs = ['#ffd166', '#ef4444', '#60a5fa', '#ffffff'];
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        ctx.fillStyle = bulbs[(i + Math.floor(animTime * 2.5)) % bulbs.length];
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(a) * 29, y + Math.sin(a) * 29, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 頂部手繪五角星
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? 14 : 6;
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGiftBox(x, y, w, h, boxColor, ribbonColor, glow = false) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (glow) {
+        ctx.fillStyle = 'rgba(255, 225, 110, 0.35)';
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(w, h) * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = boxColor;
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.fillStyle = ribbonColor;
+      ctx.fillRect(-3, -h / 2, 6, h);
+      ctx.fillRect(-w / 2, -3, w, 6);
+      // 蝴蝶結
+      ctx.beginPath();
+      ctx.arc(-4, -h / 2, 3.5, 0, Math.PI * 2);
+      ctx.arc(4, -h / 2, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.restore();
+    }
+
+    // 純幾何手繪聖誕老人俯視建模
+    function drawSantaModel() {
+      ctx.save();
+      ctx.translate(santa.x, santa.y);
+
+      // 腳下陰影
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 19, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(santa.angle);
+      const stride = santa.moving ? Math.sin(santa.walkPhase) * 6 : 0;
+
+      // 雙腳（黑色靴子）
+      ctx.fillStyle = '#1f1b18';
+      ctx.beginPath();
+      ctx.ellipse(stride, -10, 6.5, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(-stride, 10, 6.5, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 紅袍身體
+      ctx.fillStyle = '#d63b3b';
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.fill();
+      // 黑皮帶與金扣
+      ctx.strokeStyle = '#1c1917';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15.5, -1.1, 1.1);
+      ctx.stroke();
+      ctx.fillStyle = '#f7c95e';
+      ctx.fillRect(13, -4, 4.5, 8);
+
+      // 雙手與紅手套
+      const handFwd = santa.carryingGift ? 19 : 14;
+      const hammerSwing = santa.hammerAnim > 0 ? Math.sin(santa.hammerAnim * Math.PI) * 10 : 0;
+      ctx.fillStyle = '#d63b3b';
+      ctx.beginPath();
+      ctx.arc(handFwd - 4, -13, 6, 0, Math.PI * 2);
+      ctx.arc(handFwd - 4 + hammerSwing, 13, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8b1e1e';
+      ctx.beginPath();
+      ctx.arc(handFwd, -13, 4.2, 0, Math.PI * 2);
+      ctx.arc(handFwd + hammerSwing, 13, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 白色大鬍子
+      ctx.fillStyle = '#fffaf0';
+      ctx.beginPath();
+      ctx.arc(9, 0, 10.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 頭部與紅帽、白毛球
+      ctx.fillStyle = '#f8d2b6';
+      ctx.beginPath();
+      ctx.arc(3, 0, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d63b3b';
+      ctx.beginPath();
+      ctx.arc(-1, 0, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-12, 0, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 若搬運禮物，畫在雙手前方
+      if (santa.carryingGift) {
+        drawGiftBox(24, 0, 18, 16, santa.carryingGift.box, santa.carryingGift.ribbon, true);
+      }
+
+      ctx.restore();
+    }
+
+    // 純幾何手繪三種壞孩子建模
+    function drawKidModel(k) {
+      ctx.save();
+      ctx.translate(k.x, k.y);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(0, 5, k.r * 0.9, k.r * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.rotate(k.angle);
+      const stride = Math.sin(k.walkPhase) * 4.5;
+      const swing = k.state === 'breaking' ? Math.sin(k.attackAnim) * 7 : 0;
+
+      // 顏色配置
+      let coat = '#2d9d5c';
+      let hat = '#1f6f41';
+      if (k.type === 'chubby') { coat = '#8a4fbf'; hat = '#5c2d87'; }
+      else if (k.type === 'trickster') { coat = '#294c8a'; hat = '#1a325c'; }
+      if (k.hitFlash > 0) { coat = '#ffffff'; hat = '#ffffff'; }
+
+      // 雙腳
+      ctx.fillStyle = '#262626';
+      ctx.beginPath();
+      ctx.ellipse(stride, -8, 5, 3.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(-stride, 8, 5, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 身體
+      ctx.fillStyle = coat;
+      ctx.beginPath();
+      ctx.arc(0, 0, k.r * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 雙手
+      ctx.fillStyle = '#f2c8a8';
+      ctx.beginPath();
+      ctx.arc(k.r * 0.68 + swing, -k.r * 0.52, 4, 0, Math.PI * 2);
+      ctx.arc(k.r * 0.68 - swing, k.r * 0.52, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 頭部與毛帽/連帽
+      ctx.fillStyle = '#f2c8a8';
+      ctx.beginPath();
+      ctx.arc(3, 0, k.r * 0.48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = hat;
+      ctx.beginPath();
+      ctx.arc(-2, 0, k.r * 0.54, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+
+      // 多血量顯示小血條
+      if (k.maxHp > 1 && k.state !== 'escaping') {
+        const bw = 26;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(k.x - bw / 2, k.y - k.r - 11, bw, 4.5);
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(k.x - bw / 2, k.y - k.r - 11, bw * (k.hp / k.maxHp), 4.5);
+      }
+    }
+
+    // 主迴圈
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+      lastTs = ts;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    // 座標轉換（適應自適應縮放）
+    function getLogicalPointer(evt) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((evt.clientX - rect.left) / rect.width) * W,
+        y: ((evt.clientY - rect.top) / rect.height) * H
+      };
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      const p = getLogicalPointer(e);
+      pointer.x = p.x;
+      pointer.y = p.y;
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      const p = getLogicalPointer(e);
+      pointer.x = p.x;
+      pointer.y = p.y;
+      if (e.button === 0) throwCoal();
+      if (e.button === 2 && nearWindow) repairWindow(nearWindow);
+    });
+
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        throwCoal();
+      }
+      if (e.code === 'KeyE' && nearWindow) {
+        repairWindow(nearWindow);
+      }
+      if (e.code === 'KeyP') {
+        togglePause();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    startBtn.addEventListener('click', startGame);
+    pauseBtn.addEventListener('click', togglePause);
+    resumeBtn.addEventListener('click', togglePause);
+    restartBtn.addEventListener('click', startGame);
+    pauseRestartBtn.addEventListener('click', startGame);
+    playAgainBtn.addEventListener('click', startGame);
+
+    window.onload = function () {
+      initSnow();
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+      resetGame();
+      lastTs = performance.now();
+      requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>
