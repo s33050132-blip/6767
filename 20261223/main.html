@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>溫馨木屋聖誕倒數接鈴鐺</title>
+  <style>
+    :root {
+      --wood-dark: #4a2c1d;
+      --wood-mid: #6e412a;
+      --wood-light: #9c6240;
+      --cream: #fff5e6;
+      --gold: #ffd166;
+      --accent-red: #e63946;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+      /* 溫馨木屋牆壁背景 */
+      background: radial-gradient(circle at top, #5d3622 0%, #3b2114 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 18px;
+    }
+
+    /* 木質窗框 */
+    .window-frame {
+      position: relative;
+      width: 100%;
+      max-width: 1000px;
+      height: 100%;
+      max-height: 680px;
+      border: 18px solid var(--wood-mid);
+      border-radius: 18px;
+      box-shadow:
+        inset 0 0 25px rgba(0, 0, 0, 0.55),
+        0 18px 40px rgba(0, 0, 0, 0.6),
+        0 0 0 5px var(--wood-dark);
+      overflow: hidden;
+      /* 窗外溫馨冬夜天空 */
+      background: linear-gradient(180deg, #1b2845 0%, #274060 58%, #3c5d7d 85%, #d9e6f2 100%);
+    }
+
+    /* 窗戶十字木格（純裝飾，不擋滑鼠事件） */
+    .window-mullion-v {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 10px;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, #4a2c1d, #6e412a, #4a2c1d);
+      opacity: 0.45;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .window-mullion-h {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 46%;
+      height: 10px;
+      background: linear-gradient(180deg, #4a2c1d, #6e412a, #4a2c1d);
+      opacity: 0.45;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* 窗台雪地 */
+    .snow-ground {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 75px;
+      background: radial-gradient(ellipse at 50% 100%, #ffffff 0%, #dce8f5 75%, #c2d6eb 100%);
+      border-top-left-radius: 50% 25px;
+      border-top-right-radius: 50% 25px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* 頂部發光木牌：倒數計時器 */
+    .wood-sign {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #8b5637 0%, #5c3520 100%);
+      border: 3px solid var(--gold);
+      border-radius: 14px;
+      padding: 10px 22px;
+      color: var(--cream);
+      text-align: center;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
+      z-index: 10;
+      min-width: 340px;
+    }
+
+    .wood-sign h1 {
+      margin: 0 0 6px 0;
+      font-size: 16px;
+      letter-spacing: 1px;
+      color: var(--gold);
+    }
+
+    .countdown {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      font-weight: bold;
+      font-size: 20px;
+    }
+
+    .countdown span small {
+      display: block;
+      font-size: 11px;
+      font-weight: normal;
+      color: #f3dcc2;
+    }
+
+    /* 左上角溫馨計分與連擊板 */
+    .score-board {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: rgba(74, 44, 29, 0.88);
+      border: 2px solid #e6be8a;
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: var(--cream);
+      z-index: 10;
+      min-width: 155px;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .score-board .score {
+      font-size: 22px;
+      font-weight: bold;
+      color: var(--gold);
+    }
+
+    .score-board .combo {
+      font-size: 14px;
+      margin-top: 2px;
+      color: #ffccd5;
+    }
+
+    .score-board .legend {
+      margin-top: 6px;
+      font-size: 12px;
+      line-height: 1.5;
+      border-top: 1px dashed rgba(255, 245, 230, 0.35);
+      padding-top: 5px;
+    }
+
+    /* 右上角控制按鈕 */
+    .controls {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      display: flex;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .controls button {
+      background: var(--wood-light);
+      color: var(--cream);
+      border: 2px solid #e6be8a;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: transform 0.1s, background 0.2s;
+    }
+
+    .controls button:hover {
+      background: #b5734c;
+      transform: translateY(-1px);
+    }
+
+    /* 遊戲物件層 */
+    #game-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      overflow: hidden;
+    }
+
+    /* 掉落的鈴鐺與干擾物 */
+    .item {
+      position: absolute;
+      top: -60px;
+      font-size: 36px;
+      cursor: pointer;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+      transition: transform 0.1s;
+    }
+
+    .item.gold { font-size: 40px; filter: drop-shadow(0 0 10px #ffd166); }
+    .item.silver { font-size: 36px; filter: drop-shadow(0 0 8px #e2e8f0); }
+    .item.red { font-size: 34px; filter: drop-shadow(0 0 8px #ff6b6b); }
+    .item.coal { font-size: 36px; filter: drop-shadow(0 0 8px #111); }
+
+    /* 漂浮得分文字 */
+    .floating-text {
+      position: absolute;
+      font-weight: bold;
+      font-size: 20px;
+      pointer-events: none;
+      animation: floatUp 0.8s ease-out forwards;
+      z-index: 12;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-48px) scale(1.25); }
+    }
+
+    /* 畫面震動特效（碰到煤炭塊） */
+    .shake {
+      animation: shakeAnim 0.3s ease-in-out;
+    }
+
+    @keyframes shakeAnim {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-8px, 4px); }
+      40% { transform: translate(8px, -4px); }
+      60% { transform: translate(-6px, -2px); }
+      80% { transform: translate(6px, 2px); }
+    }
+
+    /* 下雪雪花 */
+    .snowflake {
+      position: absolute;
+      top: -20px;
+      color: #ffffff;
+      pointer-events: none;
+      opacity: 0.85;
+      z-index: 3;
+      animation: fall linear forwards;
+    }
+
+    @keyframes fall {
+      to {
+        transform: translateY(720px) rotate(360deg);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="window-frame" id="windowFrame">
+    <div class="window-mullion-v"></div>
+    <div class="window-mullion-h"></div>
+    <div class="snow-ground"></div>
+
+    <!-- 頂部木牌：聖誕倒數計時器 -->
+    <div class="wood-sign">
+      <h1>🎄 溫馨木屋・聖誕倒數 🎄</h1>
+      <div class="countdown" id="countdown">
+        <span><b id="days">00</b><small>天</small></span>
+        <span><b id="hours">00</b><small>小時</small></span>
+        <span><b id="minutes">00</b><small>分鐘</small></span>
+        <span><b id="seconds">00</b><small>秒</small></span>
+      </div>
+    </div>
+
+    <!-- 左上角：計分板與連擊 -->
+    <div class="score-board">
+      <div class="score">得分：<span id="score">0</span></div>
+      <div class="combo">連擊：<span id="combo">0</span>（x<span id="multiplier">1</span>）</div>
+      <div class="legend">
+        🔴 紅鈴 +10<br>
+        ⚪ 銀鈴 +20<br>
+        🟡 金鈴 +50<br>
+        🪨 煤炭 -15（斷連擊）
+      </div>
+    </div>
+
+    <!-- 右上角：控制按鈕 -->
+    <div class="controls">
+      <button id="toggleBtn">暫停</button>
+      <button id="resetBtn">重置分數</button>
+    </div>
+
+    <!-- 遊戲互動層 -->
+    <div id="game-layer"></div>
+  </div>
+
+  <script>
+    const windowFrame = document.getElementById("windowFrame");
+    const gameLayer = document.getElementById("game-layer");
+    const scoreEl = document.getElementById("score");
+    const comboEl = document.getElementById("combo");
+    const multiplierEl = document.getElementById("multiplier");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    let score = 0;
+    let combo = 0;
+    let isPaused = false;
+
+    // 計算連擊倍率（每 3 連擊 +1 倍，最高 x5）
+    function getMultiplier() {
+      return Math.min(5, 1 + Math.floor(combo / 3));
+    }
+
+    function updateHUD() {
+      scoreEl.textContent = score;
+      comboEl.textContent = combo;
+      multiplierEl.textContent = getMultiplier();
+    }
+
+    // 顯示漂浮文字特效
+    function showFloatingText(x, y, text, color) {
+      const el = document.createElement("div");
+      el.className = "floating-text";
+      el.textContent = text;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.color = color;
+      gameLayer.appendChild(el);
+      setTimeout(() => el.remove(), 800);
+    }
+
+    // 1. 聖誕倒數計時器
+    function updateCountdown() {
+      const now = new Date();
+      let targetYear = now.getFullYear();
+      let target = new Date(targetYear, 11, 25, 0, 0, 0); // 12月25日
+      if (now > target) {
+        target = new Date(targetYear + 1, 11, 25, 0, 0, 0);
+      }
+
+      const diff = target - now;
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const minutes = Math.floor((diff / (1000 * 60)) % 60);
+      const seconds = Math.floor((diff / 1000) % 60);
+
+      document.getElementById("days").textContent = String(days).padStart(2, "0");
+      document.getElementById("hours").textContent = String(hours).padStart(2, "0");
+      document.getElementById("minutes").textContent = String(minutes).padStart(2, "0");
+      document.getElementById("seconds").textContent = String(seconds).padStart(2, "0");
+    }
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+
+    // 2. 下雪動畫
+    function createSnowflake() {
+      if (isPaused) return;
+      const snow = document.createElement("div");
+      snow.className = "snowflake";
+      snow.textContent = Math.random() > 0.5 ? "❄" : "❅";
+      snow.style.left = Math.random() * 100 + "%";
+      snow.style.fontSize = (10 + Math.random() * 14) + "px";
+      snow.style.animationDuration = (4 + Math.random() * 5) + "s";
+      windowFrame.appendChild(snow);
+      setTimeout(() => snow.remove(), 9000);
+    }
+    setInterval(createSnowflake, 220);
+
+    // 3. 掉落的鈴鐺（3種）與干擾物（煤炭）
+    const itemTypes = [
+      { type: "red", emoji: "🔔", points: 10, color: "#ff8787", weight: 40 },
+      { type: "silver", emoji: "🛎️", points: 20, color: "#e2e8f0", weight: 30 },
+      { type: "gold", emoji: "✨", points: 50, color: "#ffd166", weight: 15 },
+      { type: "coal", emoji: "🪨", points: -15, color: "#ff4d4f", weight: 15 }
+    ];
+
+    function pickRandomItem() {
+      const total = itemTypes.reduce((sum, i) => sum + i.weight, 0);
+      let r = Math.random() * total;
+      for (const item of itemTypes) {
+        if (r < item.weight) return item;
+        r -= item.weight;
+      }
+      return itemTypes[0];
+    }
+
+    function spawnItem() {
+      if (isPaused) return;
+      const data = pickRandomItem();
+      const el = document.createElement("div");
+      el.className = `item ${data.type}`;
+      el.textContent = data.emoji;
+
+      const maxX = gameLayer.clientWidth - 60;
+      const startX = Math.max(20, Math.random() * maxX);
+      let posY = -50;
+      const speed = 2.2 + Math.random() * 2.2;
+      let caught = false;
+
+      el.style.left = `${startX}px`;
+      el.style.top = `${posY}px`;
+      gameLayer.appendChild(el);
+
+      // 核心要求：滑鼠碰到（mouseenter）直接吃掉得分
+      el.addEventListener("mouseenter", () => {
+        if (isPaused || caught) return;
+        caught = true;
+
+        if (data.type === "coal") {
+          score = Math.max(0, score + data.points);
+          combo = 0;
+          showFloatingText(startX, posY, `${data.points} 連擊中斷!`, data.color);
+          windowFrame.classList.remove("shake");
+          void windowFrame.offsetWidth; // 重新觸發動畫
+          windowFrame.classList.add("shake");
+        } else {
+          combo += 1;
+          const gained = data.points * getMultiplier();
+          score += gained;
+          const msg = getMultiplier() > 1 ? `+${gained} (x${getMultiplier()}!)` : `+${gained}`;
+          showFloatingText(startX, posY, msg, data.color);
+        }
+
+        updateHUD();
+        el.remove();
+      });
+
+      function drop() {
+        if (caught) return;
+        if (!isPaused) {
+          posY += speed;
+          el.style.top = `${posY}px`;
+        }
+
+        if (posY > gameLayer.clientHeight) {
+          // 漏接普通鈴鐺會中斷連擊
+          if (data.type !== "coal" && combo > 0) {
+            combo = 0;
+            updateHUD();
+          }
+          el.remove();
+          return;
+        }
+        requestAnimationFrame(drop);
+      }
+      requestAnimationFrame(drop);
+    }
+
+    setInterval(spawnItem, 850);
+
+    // 按鈕事件
+    toggleBtn.addEventListener("click", () => {
+      isPaused = !isPaused;
+      toggleBtn.textContent = isPaused ? "繼續" : "暫停";
+    });
+
+    resetBtn.addEventListener("click", () => {
+      score = 0;
+      combo = 0;
+      updateHUD();
+    });
+  </script>
+</body>
+</html>
